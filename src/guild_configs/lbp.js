@@ -73,9 +73,14 @@ async function lbpCommunityLevels(onError, message, member, args, cleanArgs) {
 
 	await lbpRateLimiter.wait(5000);
 	const data = (await misc.httpsGet(hostname, path).catch(onError)).content;
-	const start = data.search(`<h1>`) + 4;
-	const end = data.search(`</h1>`);
-	const title = decode(data.substring(start, end).trim());
+	const match = data.match(/<h1>(.+?)(\s*<i[^<]+<\/i>\s*)?<\/h1>/s);
+	if (match == null) {
+		return {
+			level: `<https://${hostname}${path}>`,
+			note: `\n**Note**: It seems ${hostname} has updated its HTML structure and the level name can no longer be extracted.`
+		};
+	}
+	const title = decode(match[1].trim());
 	return { level: `${title} – <https://${hostname}${path}>` };
 }
 
