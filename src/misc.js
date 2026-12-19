@@ -3,10 +3,10 @@ import { TeamState } from "./enums.js";
 
 import assert from "node:assert";
 import https from "node:https";
+import { text } from "node:stream/consumers";
 import util from "node:util";
 
 import BetterSqlite3 from "better-sqlite3";
-import { BufferList } from "bl";
 import Discord from "discord.js";
 
 /** to stay consistent with how String#trim() behaves */
@@ -189,13 +189,12 @@ export function hasProperties(object) {
  */
 export function httpsGet(hostname, path, headers) {
 	return new Promise((resolve, reject) => {
-		https.get({
+		const e = https.get({
 			hostname: hostname,
 			path: path,
 			port: 443,
 			headers: { "user-agent": "bingo-bot/0.2", ...headers },
-		}, (message) => {
-			const bufferList = new BufferList();
+		}, async (message) => {
 			const { statusCode, statusMessage } = message;
 			if ([ 301, 302, 307, 308 ].includes(statusCode)) {
 				resolve(httpsGet(hostname, message.headers.location));
@@ -207,10 +206,10 @@ export function httpsGet(hostname, path, headers) {
 				return;
 			}
 
-			message.on("data", bind(bufferList, "append"));
-			message.on("end", function onEnd() {
-				resolve({ content: bufferList.toString("utf8"), path });
-			});
+			const content = await text(message).catch(reject);
+			if (content != null) {
+				resolve({ content, path });
+			}
 		}).on("error", reject);
 	});
 }
