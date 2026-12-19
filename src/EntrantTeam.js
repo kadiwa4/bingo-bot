@@ -194,7 +194,7 @@ export default class EntrantTeam extends Array {
 	 */
 	get ilScoreAverage() {
 		return this.map(
-			(teamMember) => teamMember.race.userScores[teamMember.id]
+			(teamMember) => this.race.userScores[teamMember.id]
 		).reduce((x, y) => x + y) / this.length;
 	}
 
