@@ -189,7 +189,7 @@ export function hasProperties(object) {
  */
 export function httpsGet(hostname, path, headers) {
 	return new Promise((resolve, reject) => {
-		const e = https.get({
+		https.get({
 			hostname: hostname,
 			path: path,
 			port: 443,
