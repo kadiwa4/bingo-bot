@@ -160,7 +160,7 @@ export default class Race {
 					// if the same entrant still has the lowest number, then increase it ever so slightly.
 					// we don't want them to have to choose twice in a row
 					if (
-						this.entrantIterator().map((e) => e.ilChoiceCount).reduce(Math.min)
+						Math.min(...this.entrantIterator().map((e) => e.ilChoiceCount))
 							=== this.entrantWhoChoseIL.ilChoiceCount
 					) {
 						this.entrantWhoChoseIL.ilChoiceCount += 1e-11;
@@ -551,7 +551,7 @@ export default class Race {
 	 */
 	get averageLevelChoiceCount() {
 		const { entrants } = this;
-		return entrants.map((entrant) => entrant.ilChoiceCount).reduce((x, y) => x + y)
+		return entrants.values().map((entrant) => entrant.ilChoiceCount).reduce((x, y) => x + y)
 			/ entrants.length;
 	}
 
@@ -580,9 +580,9 @@ export default class Race {
 		// \xA0 is a non-breaking space
 
 		if (this.category.isIL) {
-			const ilScoreWidth = Math.max(
-				...this.entrants.map((entrant) => this.userScores[entrant.id].toString().length)
-			);
+			const ilScoreWidth = Math.max(...this.entrants.values().map(
+				(entrant) => this.userScores[entrant.id].toString().length
+			));
 
 			// show IL race status
 			/**

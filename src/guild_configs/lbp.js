@@ -934,8 +934,8 @@ const lbp = {
 				if (stat.game === MULTI_GAME) {
 					const category = multiGame.getCategory(stat.category);
 					if (category) {
-						for (let role of category.games.map((game) => gameRoles[game.name])) {
-							newRoles.add(role);
+						for (let game of category.games) {
+							newRoles.add(gameRoles[game.name]);
 						}
 					}
 				} else {

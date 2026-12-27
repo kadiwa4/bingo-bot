@@ -55,12 +55,13 @@ export const commands = {
 					const racingTeams = [];
 					/** @type {EntrantTeam[]} */
 					const forfeitedTeams = [];
+					const arrayForState = {
+						[TeamState.DONE]: doneTeams,
+						[TeamState.NOT_DONE]: racingTeams,
+						[TeamState.FORFEITED]: forfeitedTeams,
+					};
 					for (let team of race.teams) {
-						({
-							[TeamState.DONE]: doneTeams,
-							[TeamState.NOT_DONE]: racingTeams,
-							[TeamState.FORFEITED]: forfeitedTeams,
-						})[team.state].push(team);
+						arrayForState[team.state].push(team);
 					}
 
 					// say race is done if it is, otherwise say it's in progress and show the time
@@ -71,13 +72,13 @@ export const commands = {
 						function* () {
 							// list done entrants
 							yield* doneTeams.sort((team1, team2) => team1.doneTime - team2.doneTime)
-								.map((team) => `  ${race.game.placeEmote(team.place)} \`${formatTime(team.doneTime, false)}\` – ${team} (${team.eloChangeString})${teamMembers(team)}\n`);
+								.values().map((team) => `  ${race.game.placeEmote(team.place)} \`${formatTime(team.doneTime, false)}\` – ${team} (${team.eloChangeString})${teamMembers(team)}\n`);
 
 							// list racers still going
-							yield* racingTeams.map((team) => `  ${emotes.racing} \`--:--:--.--\` – ${team}${teamMembers(team)}\n`);
+							yield* racingTeams.values().map((team) => `  ${emotes.racing} \`--:--:--.--\` – ${team}${teamMembers(team)}\n`);
 
 							// list forfeited entrants
-							yield* forfeitedTeams.map((team) => (race.state === RaceState.DONE)
+							yield* forfeitedTeams.values().map((team) => (race.state === RaceState.DONE)
 								? `  ${emotes.forfeited} \`--:--:--.--\` – ${team} (${team.eloChangeString})${teamMembers(team)}\n`
 								: `  ${emotes.forfeited} \`--:--:--.--\` – ${team}${teamMembers(team)}\n`);
 						}
