@@ -68,7 +68,7 @@ const client = new Discord.Client({
 	allowedMentions: {
 		parse: [ "roles", "users" ],
 	},
-	intents: [ "DirectMessages", "GuildMembers", "GuildMessages", "Guilds", "MessageContent" ],
+	intents: [ "DirectMessages", "DirectMessageReactions", "GuildMembers", "GuildMessages", "Guilds", "MessageContent" ],
 });
 
 client.databases = [];
