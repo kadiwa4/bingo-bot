@@ -491,7 +491,7 @@ export const commands = {
 
 			if (!args) {
 				// show current level
-				message.inlineReply(`${race.categoryMessagesStart} is currently set to ${race.gameCategoryLevel}. Set the level using: ${this.usage}`);
+				message.inlineReply(`${race.categoryMessagesStart} is currently set to ${race.gameCategoryLevel}. Set the level using: ${this.getUsage(guild)}`);
 				return;
 			}
 
@@ -796,7 +796,7 @@ export const commands = {
 					return;
 				}
 			} else if (team.loadTime !== null) {
-				message.inlineReply(`Your loading time is currently set to ${formatTimeShort(team.loadTime)}. Change it using: ${this.usage}`);
+				message.inlineReply(`Your loading time is currently set to ${formatTimeShort(team.loadTime)}. Change it using: ${this.getUsage(guild)}`);
 				return;
 			}
 
