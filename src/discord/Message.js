@@ -17,7 +17,8 @@ Message.prototype.multiReply = async function (onError, firstHeading, otherHeadi
 	const messages = [];
 	let messageString = firstHeading;
 
-	function forEach(toAdd) {
+	/** @param {string} toAdd */
+	const forEach = (toAdd) => {
 		if (messageString.length + toAdd.length > 2000) {
 			messages.push(messageString);
 			messageString = otherHeading;

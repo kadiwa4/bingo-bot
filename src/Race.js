@@ -585,15 +585,19 @@ export default class Race {
 			);
 
 			// show IL race status
-			/** @param {Discord.GuildMember} entrant */
-			const entrantString = function (entrant, fiveSpaces) {
+			/**
+			 * @param {Discord.GuildMember} entrant
+			 * @param {boolean} [fiveSpaces]
+			 */
+			const entrantString = (entrant, fiveSpaces) => {
 				return `  \`${this.userScores[entrant.id].toString().padStart(ilScoreWidth)}\` – ${fiveSpaces === false ? "" : "\t"}${entrant.readyEmote} ${entrant.cleanName}\n`;
 			};
 
 			message.multiReply(onError, firstHeading, otherHeading, function* () {
 				// copy the list of teams and sort it, then loop through it
 				for (let team of this.teams.slice()
-					.sort((team1, team2) => team2.ilScoreAverage - team1.ilScoreAverage)) {
+					.sort((team1, team2) => team2.ilScoreAverage - team1.ilScoreAverage)
+				) {
 					yield team.isCoop
 						// sort team entrants and loop through them
 						? `  ${team} – avg\xA0${team.ilScoreAverage.toFixed(2)}\n${team.slice().sort((entrant1, entrant2) => this.userScores[entrant2.id] - this.userScores[entrant1.id]).map(entrantString).join("")}`
@@ -603,7 +607,7 @@ export default class Race {
 		} else {
 			// show full game race status
 			/** @param {Discord.GuildMember} entrant */
-			const entrantString = function (entrant) {
+			const entrantString = (entrant) => {
 				return `  ${entrant.readyEmote} ${entrant.cleanName}`;
 			};
 

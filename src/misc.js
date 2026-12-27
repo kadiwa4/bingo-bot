@@ -257,7 +257,7 @@ export function increasePlace(placeObject, time) {
  */
 export function invertObject(cleanedUpName, aliases, object, outputValue) {
 	/** @param {string} name */
-	function add(name) {
+	const add = (name) => {
 		const conflictingProperty = object[name];
 		if (conflictingProperty) {
 			throw new Error(`Can't add property '${name}' to object because it already exists.\n1: ${conflictingProperty}\n2: ${outputValue}`);

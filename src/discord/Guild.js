@@ -86,14 +86,15 @@ Guild.prototype.init = async function (guildInput) {
 	}
 
 	let message = `In DMs, start your message with \`${guildCommandName}\` to use this server's commands.\n`;
-	const add = function add(toAdd) {
+	/** @param {string} toAdd */
+	const add = (toAdd) => {
 		if (message.length + toAdd.length > 2000) {
 			this.helpMessages.push(message);
 			message = "";
 		}
 
 		message += toAdd;
-	}.bind(this);
+	};
 
 	for (let categoryKey in HelpCategory) {
 		const category = HelpCategory[categoryKey];
