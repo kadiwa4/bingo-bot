@@ -66,35 +66,35 @@ export default class Race {
 
 		/**
 		 * Array of timeouts that each send a message belonging to the race countdown
-		 * or null if no countdown is happening
+		 * (or null if no countdown is happening)
 		 * @type {?NodeJS.Timeout[]}
 		 */
 		this.countdownTimeouts = null;
 
 		/**
 		 * 1-minute timeout at the end of a full-game race before the results are recorded
-		 * or null if the race state isn't `DONE`
+		 * (or null if the race state isn't `DONE`)
 		 * @type {?NodeJS.Timeout}
 		 */
 		this.endTimeout = null;
 
 		/**
 		 * The unix time in seconds when the race started
-		 * or null if no race is happening
+		 * (or null if no race is happening)
 		 * @type {?number}
 		 */
 		this.startTime = null;
 
 		/**
 		 * The entrant that chose the level
-		 * or null if the race state isn't `JOINING`/`COUNTDOWN`/no level was chosen
+		 * (or null if the race state isn't `JOINING`/`COUNTDOWN` or if no level was chosen)
 		 * @type {?Discord.GuildMember}
 		 */
 		this.entrantWhoChoseIL = null;
 
 		/**
 		 * The entrant whose turn it is to choose a level
-		 * or null if no entrant was selected.
+		 * (or null if no entrant was selected).
 		 * This is based on how many times each entrant has already chosen a level
 		 * @type {?Discord.GuildMember}
 		 */
@@ -156,6 +156,16 @@ export default class Race {
 
 				if (this.entrantWhoChoseIL) {
 					this.entrantWhoChoseIL.ilChoiceCount += 1;
+
+					// if the same entrant still has the lowest number, then increase it ever so slightly.
+					// we don't want them to have to choose twice in a row
+					if (
+						this.entrantIterator().map((e) => e.ilChoiceCount).reduce(Math.min)
+							=== this.entrantWhoChoseIL.ilChoiceCount
+					) {
+						this.entrantWhoChoseIL.ilChoiceCount += 1e-11;
+					}
+
 					this.entrantWhoChoseIL = null;
 				}
 			}, 1000 * race.countdownLength),
@@ -455,8 +465,7 @@ export default class Race {
 
 		this.teams.push(new EntrantTeam(this, member));
 		this.userScores[member.id] ??= 0;
-		// late joiners can have fractional ilChoiceCounts, but that is okay
-		member.ilChoiceCount = this.averageLevelChoiceCount;
+		member.ilChoiceCount = this.teams.length === 0 ? 0 : this.averageLevelChoiceCount;
 		member.isReady = false;
 		member.user.isEntrant = true;
 		return true;
@@ -556,17 +565,8 @@ export default class Race {
 			return;
 		}
 
-		// set this to any entrant
-		let currentEntrant = this.teams[0].leader;
-
-		for (let entrant of this.entrantIterator()) {
-			if (entrant.ilChoiceCount < currentEntrant.ilChoiceCount) {
-				// this entrant has chosen less levels
-				currentEntrant = entrant;
-			}
-		}
-
-		this.entrantWhoChoosesNextLevel = currentEntrant;
+		this.entrantWhoChoosesNextLevel = this.entrantIterator()
+			.reduce((x, y) => x.ilChoiceCount < y.ilChoiceCount ? x : y);
 	}
 
 	/**
