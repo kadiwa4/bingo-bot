@@ -17,7 +17,7 @@ const emotes = {
 
 const ilAliases = [ "il", "ils" ];
 const anyNCAliases = [ "anynooverlord", "nocreate", "nooverlord", "anync", "anyno", "nc", "no" ];
-const knownLighthouseInstances = [ "lighthouse.lbpunion.com", "beacon.lbpunion.com", "lnfinite.site" ];
+const knownLighthouseInstances = [ "lighthouse.lbpunion.com", "beacon.lbpunion.com" ];
 
 const ilCategory = {
 	aliases: ilAliases,
