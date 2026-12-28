@@ -3,7 +3,7 @@
 import { HelpCategory } from "../enums.js";
 import Command from "../Command.js";
 import CommandModule from "../CommandModule.js";
-import { addUserNames, bind, getUserID, invertObject, log, newMap, noop } from "../misc.js";
+import { addUserNames, bind, invertObject, log, newMap, noop } from "../misc.js";
 
 import EventEmitter from "node:events";
 import fs from "node:fs";
