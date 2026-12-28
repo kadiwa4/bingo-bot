@@ -1,6 +1,6 @@
 import Command from "../Command.js";
 import { HelpCategory } from "../enums.js";
-import { getUserID, noop, WHITESPACE_PLUS } from "../misc.js";
+import { WHITESPACE_PLUS } from "../misc.js";
 
 import Discord from "discord.js";
 
@@ -59,20 +59,14 @@ export const commands = {
 				return;
 			}
 
-			const userInput = splitArgs[0];
-			const id = getUserID(userInput);
-			if (!id) {
-				this.showUsage(...arguments);
-				return;
-			}
-
-			const mentionedMember = await guild.members.fetch(id).catch(noop);
+			const userInput = splitArgs[0].trim();
+			const mentionedMember = await guild.getMemberByID(userInput);
 			if (!mentionedMember) {
-				message.inlineReply("Server member not found.");
+				message.inlineReply(`User “${clean(userInput, message)}” not found.`);
 				return;
 			}
 
-			const commandInput = args.slice(userInput.length).trim()
+			const commandInput = args.slice(splitArgs[0].length).trim()
 			if (!await client.useCommand(message, mentionedMember, commandInput)) {
 				message.inlineReply("Command not found.");
 			}

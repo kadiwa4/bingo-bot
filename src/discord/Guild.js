@@ -3,7 +3,7 @@
 import { HelpCategory } from "../enums.js";
 import Command from "../Command.js";
 import CommandModule from "../CommandModule.js";
-import { addUserNames, bind, getUserID, invertObject, log, newMap, noop } from "../misc.js";
+import { addUserNames, bind, invertObject, log, newMap, noop } from "../misc.js";
 
 import EventEmitter from "node:events";
 import fs from "node:fs";
@@ -35,6 +35,7 @@ Guild.prototype.init = async function (guildInput) {
 
 	this.helpStrings = newMap();
 	this.helpMessages = [];
+	this.logChannel = guildInput.logChannelID !== undefined ? this.channels.cache.get(guildInput.logChannelID) : null;
 	this.modRoles = guildInput.modRoleIDs.map(bind(roleCache, "get"));
 
 	// guild command
@@ -85,14 +86,15 @@ Guild.prototype.init = async function (guildInput) {
 	}
 
 	let message = `In DMs, start your message with \`${guildCommandName}\` to use this server's commands.\n`;
-	const add = function add(toAdd) {
+	/** @param {string} toAdd */
+	const add = (toAdd) => {
 		if (message.length + toAdd.length > 2000) {
 			this.helpMessages.push(message);
 			message = "";
 		}
 
 		message += toAdd;
-	}.bind(this);
+	};
 
 	for (let categoryKey in HelpCategory) {
 		const category = HelpCategory[categoryKey];
@@ -124,12 +126,57 @@ Guild.prototype.getGame = function (input) {
 	return this.games[this.cleanUpGameName(input.trim())] ?? null;
 };
 
-/** Gets the guild member that matches the input the closest */
-Guild.prototype.getUserID = function (input) {
+/**
+ * Gets the user ID from the user's input or null
+ * @param {string} input The user input
+ * @returns {?string}
+ */
+function getUserID(input) {
+	const match = input.match(/^<@!?(\d{17,19})>$/) ?? input.match(/^(\d{17,19})$/);
+	return match?.[1] ?? null;
+}
+
+/** Gets the guild member that matches the input */
+Guild.prototype.getMemberByID = async function (input) {
 	const { sqlite } = this;
 	input = input.trim();
+	let id = getUserID(input);
+	if (id) {
+		return this.members.fetch(id).catch(() => null);
+	}
 
-	return getUserID(input) ?? sqlite.getUserIDFromName.get(input) ?? null;
+	if (input.startsWith("@")) {
+		input = input.slice(1).trim();
+	}
+
+	id = sqlite.getUserIDFromName.get(input);
+	if (id) {
+		const member = await this.members.fetch(id).catch(noop);
+		if (member && member.user.username === input && member.user.discriminator === "0") {
+			return member;
+		}
+	}
+
+	return this.members.cache.find((m) => m.user.username === input && m.user.discriminator === "0") ?? null;
+};
+
+/**
+ * Gets the ID of the guild member that matches the input.
+ * The returned ID might not be the user that was actually meant since this function uses values
+ * from the database without scrutiny. So it's not safe enough for commands like `as`
+ */
+Guild.prototype.getUserIDLax = function (input) {
+	const { sqlite } = this;
+	input = input.trim();
+	const id = getUserID(input);
+	if (id) {
+		return id;
+	}
+
+	if (input.startsWith("@")) {
+		input = input.slice(1).trim();
+	}
+	return sqlite.getUserIDFromName.get(input) ?? this.members.cache.find((m) => m.user.username === input && m.user.discriminator === "0").id ?? null;
 };
 
 /** Gets the name of a user, even if they aren't a member anymore */
@@ -219,4 +266,26 @@ Guild.prototype.loadModule = async function (guildInput, moduleID) {
 	}
 
 	await module.loadDependencies(guildInput, this);
+};
+
+/**
+ * Sends a message to the log channel, if such a channel exists.
+ * It is assumed that the action being logged was triggered by a message
+ * @param {string} content The content of the log message
+ * @param {Discord.Message} originalMessage The message that triggered the event which is being logged
+ * @param {number} [color] The UI color to use for the log message
+ * @returns {Promise<?Discord.Message>}
+ */
+Guild.prototype.sendToLogChannel = async function (content, originalMessage, color) {
+	if (!this.logChannel) {
+		return null;
+	}
+	const { author } = originalMessage;
+	const embed = new Discord.EmbedBuilder()
+		.setDescription(content)
+		.setColor(color)
+		.setTimestamp(originalMessage.createdTimestamp)
+		.setAuthor({ name: author.tag, iconURL: author.avatarURL() })
+		.setFooter({ text: `Author: ${author.id} | Message ID: ${originalMessage.id}` });
+	return this.logChannel.send({ embeds: [embed] });
 };

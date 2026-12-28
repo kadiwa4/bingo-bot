@@ -44,6 +44,8 @@ export const defaultConfig = {
 		countdown: "",
 		raceStart: "",
 
+		waveGoodbye: "👋",
+
 		firstPlace: "🥇",
 		secondPlace: "🥈",
 		thirdPlace: "🥉",
@@ -246,8 +248,7 @@ export function init(guild, guildInput) {
 /** @type {NodeJS.Dict<Command>} */
 export const commands = {
 	race: {
-		names: [ "race" ],
-		aliases: [ "join" ],
+		names: [ "race", "join" ],
 		description: "Starts a new race, or joins the currently open race",
 		category: HelpCategory.PRE_RACE,
 		raceChannelOnly: true,
@@ -265,11 +266,14 @@ export const commands = {
 				return;
 			}
 
-			if (member.user.isEntrant && member.team.race !== race) {
-				// user is already racing somewhere else
-				race = member.team.race;
-				message.inlineReply(`You are already racing in ${(race.guild === guild) ? race.channel : race.guild.srName}.`);
-				return;
+			if (member.user.isEntrant) {
+				if (!member.team) {
+					message.inlineReply("You are already racing in another Discord server.");
+					return;
+				} else if (member.team.race !== race) {
+					message.inlineReply(`You are already racing in ${member.team.race.channel}.`);
+					return;
+				}
 			}
 
 			switch (race.state) {
@@ -329,7 +333,7 @@ export const commands = {
 	},
 	raceQuit: {
 		names: [ "quit" ],
-		aliases: [ "leave", "exit", "unrace" ],
+		aliases: [ "leave", "exit", "unrace", "die", "bye" ],
 		description: "Leaves the race",
 		category: HelpCategory.PRE_RACE,
 		raceChannelOnly: true,
@@ -346,20 +350,78 @@ export const commands = {
 			if (
 				race.state === RaceState.ACTIVE
 				&& member.team.state !== TeamState.NOT_DONE
-				&& race.category.isIL
 				&& !race.leaveWhenDone.has(member)
 			) {
-				// if this person has already finished the IL, mark them to leave once the race is over
-				race.leaveWhenDone.add(member);
-				member.leaveWhenDoneMessage = message.inlineReply(`You'll leave the race automatically once the current IL is done (use \`${guild.commandPrefix}race\` to rejoin if this was an accident).`);
+				if (race.category.isIL) {
+					// if this person has already finished the IL, mark them to leave once the race is over
+					race.leaveWhenDone.add(member);
+					member.leaveWhenDoneMessage = message.inlineReply(`You'll leave the race automatically once the current IL is done (use \`${guild.commandPrefix}race\` to rejoin if this was an accident).`);
+				} else {
+					// for non-IL, this has no effect. be kind and wave them goodbye
+					this.react(race.game.config.emotes.waveGoodbye);
+				}
 				return;
 			}
 
 			if (race.state === RaceState.JOINING || race.state === RaceState.COUNTDOWN) {
 				// leave the race completely if it hasn't started yet
-				message.inlineReply(race.removeEntrant(member));
+				message.inlineReply(race.removeEntrant(member, false));
 			}
 		},
+	},
+	raceKick: {
+		names: [ "kick" ],
+		description: "Removes someone from the race",
+		usage: "<@user or ID>",
+		category: HelpCategory.MOD,
+		modOnly: true,
+		raceChannelOnly: true,
+		/** @param {Discord.GuildMember} member */
+		onUse: async function raceKick(onError, message, member, args) {
+			/** @type {Discord.TextChannel} */
+			const { guild, race } = message.channel;
+			const DQ_MESSAGE = "Unfortunately, there is no disqualification mechanism yet, if that's what you meant to do."
+
+			if (race.state === RaceState.NO_RACE) {
+				return;
+			} else if (race.state === RaceState.DONE || (race.state === RaceState.ACTIVE && !race.category.isIL)) {
+				message.inlineReply(DQ_MESSAGE);
+				return;
+			}
+
+			if (!args) {
+				this.showUsage(...arguments);
+				return;
+			}
+
+			const mentionedMember = await guild.getMemberByID(args);
+			if (!mentionedMember) {
+				message.inlineReply(`User “${clean(args, message)}” not found.`);
+				return;
+			}
+
+			if (!race.hasEntrant(mentionedMember)) {
+				message.inlineReply("That person isn't in the race.");
+				return;
+			}
+
+			if (race.state === RaceState.ACTIVE) {
+				if (mentionedMember.team.state === TeamState.NOT_DONE) {
+					message.inlineReply(DQ_MESSAGE);
+					return;
+				}
+
+				// this is an IL, we checked that above.
+				// if this person has already finished the IL, mark them to leave once the race is over
+				if (!race.leaveWhenDone.has(mentionedMember)) {
+					race.leaveWhenDone.add(mentionedMember);
+					mentionedMember.leaveWhenDoneMessage = message.inlineReply(`Set ${mentionedMember.cleanName} to be removed from the race automatically once the current IL is done. They can use \`${guild.commandPrefix}race\` to rejoin if not prevented using Discord mechanisms.`);
+				}
+				return;
+			}
+
+			message.inlineReply(race.removeEntrant(member, true));
+		}
 	},
 	raceGame: {
 		aliases: [ "game" ],
@@ -492,7 +554,7 @@ export const commands = {
 
 			if (!args) {
 				// show current level
-				message.inlineReply(`${race.categoryMessagesStart} is currently set to ${race.gameCategoryLevel}. Set the level using: ${this.usage}`);
+				message.inlineReply(`${race.categoryMessagesStart} is currently set to ${race.gameCategoryLevel}. Set the level using: ${this.getUsage(guild)}`);
 				return;
 			}
 
@@ -749,12 +811,11 @@ export const commands = {
 
 				case RaceState.COUNTDOWN:
 					race.stopCountdown();
-					// don't break so that race gets reset
+					// fall through so that race gets reset
 
 				case RaceState.JOINING:
 				case RaceState.ACTIVE:
-					race.channel.race = new Race(race.channel, race.game);
-					race.resetEntrants();
+					race.closeRace();
 					break;
 
 				case RaceState.DONE:
@@ -798,7 +859,7 @@ export const commands = {
 					return;
 				}
 			} else if (team.loadTime !== null) {
-				message.inlineReply(`Your loading time is currently set to ${formatTimeShort(team.loadTime)}. Change it using: ${this.usage}`);
+				message.inlineReply(`Your loading time is currently set to ${formatTimeShort(team.loadTime)}. Change it using: ${this.getUsage(guild)}`);
 				return;
 			}
 

@@ -3,10 +3,10 @@ import { TeamState } from "./enums.js";
 
 import assert from "node:assert";
 import https from "node:https";
+import { text } from "node:stream/consumers";
 import util from "node:util";
 
 import BetterSqlite3 from "better-sqlite3";
-import { BufferList } from "bl";
 import Discord from "discord.js";
 
 /** to stay consistent with how String#trim() behaves */
@@ -112,6 +112,15 @@ export function cleanName(name) {
 }
 
 /**
+ * Formats an error message to be sent to the bot owner
+ * @param {object} error The error to send
+ * @returns {string}
+ */
+export function errorMessageForOwner(error) {
+	return `An error occurred (see the log for details):\n\`\`\`${error}\`\`\``;
+}
+
+/**
  * Formats a time in (HH:)mm:ss.ss
  * @param {number} time The time in seconds
  * @param {boolean} [canHideHours] Whether to hide the first 2 digits if the time is sub 1 hour
@@ -148,17 +157,6 @@ export function formatTimeShort(time) {
 }
 
 /**
- * Gets the user ID from the user's input or null
- * @param {string} input The user input
- * @returns {?string}
- */
-export function getUserID(input) {
-	input = input.trim();
-	const match = input.match(/^<@!?(\d{17,19})>$/) ?? input.match(/^(\d{17,19})$/);
-	return match?.[1] ?? null;
-}
-
-/**
  * Returns whether or not the object has at least one iterable property
  * @param {*} object
  * @returns {boolean}
@@ -175,17 +173,17 @@ export function hasProperties(object) {
  * Gets a web page over HTTPS
  * @param {string} hostname The hostname
  * @param {string} path The path, starting with '/'
+ * @param {NodeJS.Dict<string>} headers Extra headers (UA is handled by this function)
  * @returns {Promise<{ content: string; path: string; }>}
  */
-export function httpsGet(hostname, path) {
+export function httpsGet(hostname, path, headers) {
 	return new Promise((resolve, reject) => {
 		https.get({
 			hostname: hostname,
 			path: path,
 			port: 443,
-			headers: { "User-Agent": "bingo-bot/0.2" },
-		}, (message) => {
-			const bufferList = new BufferList();
+			headers: { "user-agent": "bingo-bot/0.2", ...headers },
+		}, async (message) => {
 			const { statusCode, statusMessage } = message;
 			if ([ 301, 302, 307, 308 ].includes(statusCode)) {
 				resolve(httpsGet(hostname, message.headers.location));
@@ -197,10 +195,10 @@ export function httpsGet(hostname, path) {
 				return;
 			}
 
-			message.on("data", bind(bufferList, "append"));
-			message.on("end", function onEnd() {
-				resolve({ content: bufferList.toString("utf8"), path });
-			});
+			const content = await text(message).catch(reject);
+			if (content != null) {
+				resolve({ content, path });
+			}
 		}).on("error", reject);
 	});
 }
@@ -248,7 +246,7 @@ export function increasePlace(placeObject, time) {
  */
 export function invertObject(cleanedUpName, aliases, object, outputValue) {
 	/** @param {string} name */
-	function add(name) {
+	const add = (name) => {
 		const conflictingProperty = object[name];
 		if (conflictingProperty) {
 			throw new Error(`Can't add property '${name}' to object because it already exists.\n1: ${conflictingProperty}\n2: ${outputValue}`);

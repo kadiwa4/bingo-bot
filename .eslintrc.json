@@ -8,7 +8,7 @@
 		"ecmaFeatures": {
 			"impliedStrict": true
 		},
-		"ecmaVersion": 11,
+		"ecmaVersion": "latest",
 		"sourceType": "module"
 	},
 	"rules": {

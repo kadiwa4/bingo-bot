@@ -46,6 +46,13 @@ export default class Race {
 		this.teams = [];
 
 		/**
+		 * Maps from a user's ID to their score in this IL series
+		 * (if they've ever been an entrant)
+		 * @type {NodeJS.Dict<number>}
+		 */
+		this.userScores = Object.create(null);
+
+		/**
 		 * Array of IL-race results since the IL series started
 		 * @type {ILResult[]}
 		 */
@@ -59,35 +66,35 @@ export default class Race {
 
 		/**
 		 * Array of timeouts that each send a message belonging to the race countdown
-		 * or null if no countdown is happening
+		 * (or null if no countdown is happening)
 		 * @type {?NodeJS.Timeout[]}
 		 */
 		this.countdownTimeouts = null;
 
 		/**
 		 * 1-minute timeout at the end of a full-game race before the results are recorded
-		 * or null if the race state isn't `DONE`
+		 * (or null if the race state isn't `DONE`)
 		 * @type {?NodeJS.Timeout}
 		 */
 		this.endTimeout = null;
 
 		/**
 		 * The unix time in seconds when the race started
-		 * or null if no race is happening
+		 * (or null if no race is happening)
 		 * @type {?number}
 		 */
 		this.startTime = null;
 
 		/**
 		 * The entrant that chose the level
-		 * or null if the race state isn't `JOINING`/`COUNTDOWN`/no level was chosen
+		 * (or null if the race state isn't `JOINING`/`COUNTDOWN` or if no level was chosen)
 		 * @type {?Discord.GuildMember}
 		 */
 		this.entrantWhoChoseIL = null;
 
 		/**
 		 * The entrant whose turn it is to choose a level
-		 * or null if no entrant was selected.
+		 * (or null if no entrant was selected).
 		 * This is based on how many times each entrant has already chosen a level
 		 * @type {?Discord.GuildMember}
 		 */
@@ -148,7 +155,20 @@ export default class Race {
 				this.startTime = Date.now() / 1000 + (this.game.config.race.timerOffset ?? 0);
 
 				if (this.entrantWhoChoseIL) {
-					this.entrantWhoChoseIL.ilChoiceCount += 1;
+					// increment their ilChoiceCount if they are still around
+					if (this.hasEntrant(this.entrantWhoChoseIL)) {
+						this.entrantWhoChoseIL.ilChoiceCount += 1;
+
+						// if the same entrant still has the lowest number, then increase it ever so slightly.
+						// we don't want them to have to choose twice in a row
+						if (
+							Math.min(...this.entrantIterator().map((e) => e.ilChoiceCount))
+								=== this.entrantWhoChoseIL.ilChoiceCount
+						) {
+							this.entrantWhoChoseIL.ilChoiceCount += 1e-11;
+						}
+					}
+
 					this.entrantWhoChoseIL = null;
 				}
 			}, 1000 * race.countdownLength),
@@ -235,11 +255,16 @@ export default class Race {
 				lastLeavingEntrant = entrant;
 			}
 
+			if (this.teams.length === 0) {
+				this.closeRace();
+				return `${messageStart}Closing race.`;
+			}
+
 			this.leaveWhenDone = new Set();
 			this.checkCategoryCoop();
 			messageStart += (leavingEntrants.length > 0)
-				? `${leavingEntrants.join(", ")} and ${lastLeavingEntrant} have left the race. `
-				: `${lastLeavingEntrant} has left the race. `;
+				? `${leavingEntrants.join(", ")} and ${lastLeavingEntrant} have left the race now.\n`
+				: `${lastLeavingEntrant} has left the race now.\n`;
 		}
 
 		this.checkWhoChoosesNextLevel();
@@ -261,10 +286,8 @@ export default class Race {
 			if (isIL) {
 				this.newIL();
 			} else {
-				this.channel.race = new Race(this.channel, this.game);
-				this.resetEntrants();
+				this.closeRace();
 			}
-
 			return;
 		}
 
@@ -354,7 +377,7 @@ export default class Race {
 
 				const pointGain = this.teams.length - team.place + 1;
 				for (let member of team) {
-					member.ilScore += pointGain;
+					this.userScores[member.id] += pointGain;
 				}
 			}
 
@@ -367,8 +390,7 @@ export default class Race {
 
 			this.newIL();
 		} else {
-			this.channel.race = new Race(this.channel, this.game);
-			this.resetEntrants();
+			this.closeRace();
 		}
 	}
 
@@ -450,9 +472,9 @@ export default class Race {
 		}
 
 		this.teams.push(new EntrantTeam(this, member));
+		this.userScores[member.id] ??= 0;
+		member.ilChoiceCount = this.teams.length === 0 ? 0 : this.averageLevelChoiceCount;
 		member.isReady = false;
-		member.ilScore = 0;
-		member.ilChoiceCount = this.averageLevelChoiceCount;
 		member.user.isEntrant = true;
 		return true;
 	}
@@ -460,9 +482,10 @@ export default class Race {
 	/**
 	 * Removes a race entrant and returns the message to be sent
 	 * @param {Discord.GuildMember} entrant The race entrant to be removed
+	 * @param {boolean} kick Whether the entrant is being removed by force
 	 * @returns {string}
 	 */
-	removeEntrant(entrant) {
+	removeEntrant(entrant, kick) {
 		entrant.team.remove(entrant);
 		this.resetEntrant(entrant);
 		this.checkCategoryCoop();
@@ -486,17 +509,18 @@ export default class Race {
 			}
 		} else {
 			// close down race if this is the last person leaving
-			this.channel.race = new Race(this.channel, this.game);
+			this.closeRace();
 			note = " Closing race.";
 		}
 
-		return `${entrant.cleanName} left the race.${note}`;
+		return kick ? `${entrant.cleanName} was removed from the race.${note}` : `${entrant.cleanName} left the race.${note}`;
 	}
 
 	/**
-	 * Resets all race entrants
+	 * Resets the race
 	 */
-	resetEntrants() {
+	closeRace() {
+		this.channel.race = new Race(this.channel, this.game);
 		for (let entrant of this.entrantIterator()) {
 			this.resetEntrant(entrant);
 		}
@@ -508,7 +532,6 @@ export default class Race {
 	 */
 	resetEntrant(entrant) {
 		entrant.ilChoiceCount = 0;
-		entrant.ilScore = 0;
 		entrant.isReady = false;
 		entrant.leaveWhenDoneMessage = null;
 		entrant.team = null;
@@ -531,13 +554,14 @@ export default class Race {
 	}
 
 	/**
-	 * The average number of times a current entrant has chosen a level
+	 * The average number of times a current entrant has chosen a level.
+	 * Not necessarily an integer
 	 * @readonly
 	 */
 	get averageLevelChoiceCount() {
-		return Math.floor(
-			this.entrants.map((entrant) => entrant.ilChoiceCount ?? 0).reduce((x, y) => x + y, 0)
-		);
+		const { entrants } = this;
+		return entrants.values().map((entrant) => entrant.ilChoiceCount).reduce((x, y) => x + y)
+			/ entrants.length;
 	}
 
 	/**
@@ -550,17 +574,8 @@ export default class Race {
 			return;
 		}
 
-		// set this to any entrant
-		let currentEntrant = this.teams[0].leader;
-
-		for (let entrant of this.entrantIterator()) {
-			if (entrant.ilChoiceCount < currentEntrant.ilChoiceCount) {
-				// this entrant has chosen less levels
-				currentEntrant = entrant;
-			}
-		}
-
-		this.entrantWhoChoosesNextLevel = currentEntrant;
+		this.entrantWhoChoosesNextLevel = this.entrantIterator()
+			.reduce((x, y) => x.ilChoiceCount < y.ilChoiceCount ? x : y);
 	}
 
 	/**
@@ -574,30 +589,34 @@ export default class Race {
 		// \xA0 is a non-breaking space
 
 		if (this.category.isIL) {
-			const ilScoreWidth = Math.max(
-				...this.entrants.map((entrant) => entrant.ilScore.toString().length)
-			);
+			const ilScoreWidth = Math.max(...this.entrants.values().map(
+				(entrant) => this.userScores[entrant.id].toString().length
+			));
 
 			// show IL race status
-			/** @param {Discord.GuildMember} entrant */
-			const entrantString = function (entrant, fiveSpaces) {
-				return `  \`${entrant.ilScore.toString().padStart(ilScoreWidth)}\` – ${fiveSpaces === false ? "" : "\t"}${entrant.readyEmote} ${entrant.cleanName}\n`;
+			/**
+			 * @param {Discord.GuildMember} entrant
+			 * @param {boolean} [fiveSpaces]
+			 */
+			const entrantString = (entrant, fiveSpaces) => {
+				return `  \`${this.userScores[entrant.id].toString().padStart(ilScoreWidth)}\` – ${fiveSpaces === false ? "" : "\t"}${entrant.readyEmote} ${entrant.cleanName}\n`;
 			};
 
 			message.multiReply(onError, firstHeading, otherHeading, function* () {
 				// copy the list of teams and sort it, then loop through it
 				for (let team of this.teams.slice()
-					.sort((team1, team2) => team2.ilScoreAverage - team1.ilScoreAverage)) {
+					.sort((team1, team2) => team2.ilScoreAverage - team1.ilScoreAverage)
+				) {
 					yield team.isCoop
 						// sort team entrants and loop through them
-						? `  ${team} – avg\xA0${team.ilScoreAverage.toFixed(2)}\n${team.slice().sort((entrant1, entrant2) => entrant2.ilScore - entrant1.ilScore).map(entrantString).join("")}`
+						? `  ${team} – avg\xA0${team.ilScoreAverage.toFixed(2)}\n${team.slice().sort((entrant1, entrant2) => this.userScores[entrant2.id] - this.userScores[entrant1.id]).map(entrantString).join("")}`
 						: entrantString(team.leader, false);
 				}
 			}.bind(this));
 		} else {
 			// show full game race status
 			/** @param {Discord.GuildMember} entrant */
-			const entrantString = function (entrant) {
+			const entrantString = (entrant) => {
 				return `  ${entrant.readyEmote} ${entrant.cleanName}`;
 			};
 

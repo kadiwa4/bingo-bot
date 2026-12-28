@@ -68,7 +68,7 @@ const client = new Discord.Client({
 	allowedMentions: {
 		parse: [ "roles", "users" ],
 	},
-	intents: [ "DirectMessages", "GuildMembers", "GuildMessages", "Guilds", "MessageContent" ],
+	intents: [ "DirectMessages", "DirectMessageReactions", "GuildMembers", "GuildMessages", "Guilds", "MessageContent" ],
 });
 
 client.databases = [];
@@ -92,7 +92,7 @@ client.on("guildMemberRemove", function onMemberRemove(member) {
 	if (member.team) {
 		/** @type {{ race: Race; }} */
 		const { race } = member.team;
-		race.channel.send(race.removeEntrant(member));
+		race.channel.send(race.removeEntrant(member, true));
 	}
 });
 
@@ -171,7 +171,15 @@ for (let file of fs.readdirSync("./src/guild_configs")) {
 		throw new Error(`'src/guild_configs/${file}' doesn't have the property 'id'`);
 	}
 
-	const guild = await client.guilds.fetch(guildInput.id);
+	// check if bot has access to guild in the guild config, if not continue
+	let guild;
+	try
+	{
+		guild = await client.guilds.fetch(guildInput.id);
+	} catch (error) {
+		log(`bot does not have access to ${guildInput.abbreviation}`)
+		continue;
+	}
 
 	try {
 		await guild.init(guildInput);

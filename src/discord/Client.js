@@ -1,4 +1,4 @@
-import { addUserNames, log, logError, isMod, WHITESPACE } from "../misc.js";
+import { addUserNames, errorMessageForOwner, log, logError, isMod, WHITESPACE } from "../misc.js";
 
 import { ChannelType, Client } from "discord.js";
 
@@ -25,14 +25,13 @@ Client.prototype.useCommand = async function (message, userOrMember, input) {
 		}
 
 		const { author, channel, client, content, guild } = message;
-		logError(`error while executing command '${content}' by ${author.id} (${author.tag}) in channel ${channel.id} (${channel.type === ChannelType.DM ? "DMs" : channel.name}):\n${error?.stack ?? error}`, guild);
+		logError(`error while executing command '${content}' by ${author.tag} (${author.id}) in channel ${channel.id} (${channel.type === ChannelType.DM ? "DMs" : channel.name}):\n${error?.stack ?? error}`, guild);
 		try {
-			const ownerMessage = `An error occurred (see the log for details):\n\`\`\`${error}\`\`\``;
 			if (author.id === client.owner.id) {
-				message.inlineReply(ownerMessage);
+				message.inlineReply(errorMessageForOwner(error));
 			} else {
-				client.owner.dmChannel.send(ownerMessage);
-				message.inlineReply(`An error occurred (I told the bot owner):\n\`\`\`${error}\`\`\``);
+				client.owner.dmChannel.send(errorMessageForOwner(error));
+				message.inlineReply(`An error occurred (I notified the bot owner):\n\`\`\`${error}\`\`\``);
 			}
 
 			message.respondedError = true;
@@ -119,7 +118,7 @@ Client.prototype.useCommand = async function (message, userOrMember, input) {
 				// log that the command was used
 				// "userOrMember" isn't used here so that the person
 				// who actually sent the command is always blamed (even with the `as` command)
-				log(`${message.author.id} (${message.author.tag}) wrote: '${message.content}'`, guild);
+				log(`${message.author.tag} (${message.author.id}) wrote: '${message.content}'`, guild);
 			}
 		}
 
