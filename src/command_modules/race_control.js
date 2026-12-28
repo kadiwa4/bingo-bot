@@ -420,7 +420,7 @@ export const commands = {
 				return;
 			}
 
-			message.inlineReply(race.removeEntrant(member, true));
+			message.inlineReply(race.removeEntrant(mentionedMember, true));
 		}
 	},
 	raceGame: {
