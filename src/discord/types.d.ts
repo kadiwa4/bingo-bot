@@ -1230,7 +1230,8 @@ export class Guild extends AnonymousGuild, EventEmitter { // edited
   public async init(guildInput: GuildInput): Promise<void>;
   public cleanUpGameName(input: string): string;
   public getGame(input: string): ?Game;
-  public getUserID(input: string): ?string;
+  public async getMemberByID(input: string): ?string;
+  public getUserIDLax(input: string): ?string;
   public async getUserName(id: string): Promise<?string>;
   public async loadModule(guildInput: GuildInput, moduleID: string): Promise<void>;
   public async sendToLogChannel(content: string, originalMessage: Discord.Message, color?: number): Promise<?Discord.Message>;

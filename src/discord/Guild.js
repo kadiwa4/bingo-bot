@@ -126,12 +126,57 @@ Guild.prototype.getGame = function (input) {
 	return this.games[this.cleanUpGameName(input.trim())] ?? null;
 };
 
-/** Gets the guild member that matches the input the closest */
-Guild.prototype.getUserID = function (input) {
+/**
+ * Gets the user ID from the user's input or null
+ * @param {string} input The user input
+ * @returns {?string}
+ */
+function getUserID(input) {
+	const match = input.match(/^<@!?(\d{17,19})>$/) ?? input.match(/^(\d{17,19})$/);
+	return match?.[1] ?? null;
+}
+
+/** Gets the guild member that matches the input */
+Guild.prototype.getMemberByID = async function (input) {
 	const { sqlite } = this;
 	input = input.trim();
+	let id = getUserID(input);
+	if (id) {
+		return this.members.fetch(id).catch(() => null);
+	}
 
-	return getUserID(input) ?? sqlite.getUserIDFromName.get(input) ?? null;
+	if (input.startsWith("@")) {
+		input = input.slice(1).trim();
+	}
+
+	id = sqlite.getUserIDFromName.get(input);
+	if (id) {
+		const member = await this.members.fetch(id).catch(noop);
+		if (member && member.user.username === input && member.user.discriminator === "0") {
+			return member;
+		}
+	}
+
+	return this.members.cache.find((m) => m.user.username === input && m.user.discriminator === "0") ?? null;
+};
+
+/**
+ * Gets the ID of the guild member that matches the input.
+ * The returned ID might not be the user that was actually meant since this function uses values
+ * from the database without scrutiny. So it's not safe enough for commands like `as`
+ */
+Guild.prototype.getUserIDLax = function (input) {
+	const { sqlite } = this;
+	input = input.trim();
+	const id = getUserID(input);
+	if (id) {
+		return id;
+	}
+
+	if (input.startsWith("@")) {
+		input = input.slice(1).trim();
+	}
+	return sqlite.getUserIDFromName.get(input) ?? this.members.cache.find((m) => m.user.username === input && m.user.discriminator === "0").id ?? null;
 };
 
 /** Gets the name of a user, even if they aren't a member anymore */

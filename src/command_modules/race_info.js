@@ -510,7 +510,7 @@ export const commands = {
 				return;
 			}
 
-			const id = guild.getUserID(splitArgs[0]);
+			const id = guild.getUserIDLax(splitArgs[0]);
 			if (!id) {
 				message.inlineReply(`User “${clean(splitArgs[0].trim(), message)}” not found.`);
 				return;

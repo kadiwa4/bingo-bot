@@ -157,17 +157,6 @@ export function formatTimeShort(time) {
 }
 
 /**
- * Gets the user ID from the user's input or null
- * @param {string} input The user input
- * @returns {?string}
- */
-export function getUserID(input) {
-	input = input.trim();
-	const match = input.match(/^<@!?(\d{17,19})>$/) ?? input.match(/^(\d{17,19})$/);
-	return match?.[1] ?? null;
-}
-
-/**
  * Returns whether or not the object has at least one iterable property
  * @param {*} object
  * @returns {boolean}

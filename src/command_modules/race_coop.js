@@ -3,7 +3,7 @@
 import Command from "../Command.js";
 import EntrantTeam from "../EntrantTeam.js";
 import { HelpCategory, RaceState } from "../enums.js";
-import { clean, noop, WHITESPACE_PLUS } from "../misc.js";
+import { clean, WHITESPACE_PLUS } from "../misc.js";
 
 import Discord from "discord.js";
 
@@ -44,15 +44,9 @@ export const commands = {
 			for (let index = 0; index < splitArgs.length; index += 1) {
 				const arg = splitArgs[index].trim();
 
-				const id = guild.getUserID(arg);
-				if (!id) {
-					message.inlineReply(`User “${clean(arg, message)}” not found.`);
-					return;
-				}
-
-				const mentionedMember = await guild.members.fetch(id).catch(noop);
+				const mentionedMember = await guild.getMemberByID(arg);
 				if (!mentionedMember) {
-					message.inlineReply("Server member not found.");
+					message.inlineReply(`User “${clean(arg, message)}” not found.`);
 					return;
 				}
 
