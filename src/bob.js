@@ -23,12 +23,20 @@ process.stderr.write = function stderrWrite() {
 	return nodeStderrWrite.apply(process.stderr, arguments);
 };
 
+import { log, logError, newMap, noop } from "./misc.js";
+
+// check Node.js version
+// list of versions: https://github.com/nodejs/node/blob/main/doc/abi_version_registry.json
+if (parseInt(process.versions.modules) < 127) {
+	logError("upgrade your node.js https://nodejs.org/en/");
+	process.exit(1);
+}
+
 import "./discord/Client.js";
 import "./discord/Guild.js";
 import "./discord/GuildMember.js";
 import "./discord/Message.js";
 
-import { log, logError, newMap, noop } from "./misc.js";
 import Race from "./Race.js";
 
 import Discord from "discord.js";
@@ -37,12 +45,6 @@ log("started");
 
 const DISCORD_AUTH = "./discord_auth.json";
 const TOKEN_HERE = "discord auth token here";
-
-// check Node.js version
-if (parseInt(process.versions.modules) < 83) {
-	logError("upgrade your node.js https://nodejs.org/en/");
-	process.exit(1);
-}
 
 // check for discord auth token
 
