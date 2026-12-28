@@ -253,6 +253,9 @@ declare global {
 			/** Emoji or text which is used in the race start message */
 			raceStart?: string;
 
+			/** Emoji or Discord emote ID which is used as a reaction when someone wants to leave after the end of an ongoing non-IL race */
+			waveGoodbye?: string;
+
 			/** Emoji or text which shows a gold medal/trophy */
 			firstPlace?: string;
 

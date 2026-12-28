@@ -155,15 +155,18 @@ export default class Race {
 				this.startTime = Date.now() / 1000 + (this.game.config.race.timerOffset ?? 0);
 
 				if (this.entrantWhoChoseIL) {
-					this.entrantWhoChoseIL.ilChoiceCount += 1;
+					// increment their ilChoiceCount if they are still around
+					if (this.hasEntrant(this.entrantWhoChoseIL)) {
+						this.entrantWhoChoseIL.ilChoiceCount += 1;
 
-					// if the same entrant still has the lowest number, then increase it ever so slightly.
-					// we don't want them to have to choose twice in a row
-					if (
-						Math.min(...this.entrantIterator().map((e) => e.ilChoiceCount))
-							=== this.entrantWhoChoseIL.ilChoiceCount
-					) {
-						this.entrantWhoChoseIL.ilChoiceCount += 1e-11;
+						// if the same entrant still has the lowest number, then increase it ever so slightly.
+						// we don't want them to have to choose twice in a row
+						if (
+							Math.min(...this.entrantIterator().map((e) => e.ilChoiceCount))
+								=== this.entrantWhoChoseIL.ilChoiceCount
+						) {
+							this.entrantWhoChoseIL.ilChoiceCount += 1e-11;
+						}
 					}
 
 					this.entrantWhoChoseIL = null;
@@ -252,11 +255,16 @@ export default class Race {
 				lastLeavingEntrant = entrant;
 			}
 
+			if (this.teams.length === 0) {
+				this.closeRace();
+				return `${messageStart}Closing race.`;
+			}
+
 			this.leaveWhenDone = new Set();
 			this.checkCategoryCoop();
 			messageStart += (leavingEntrants.length > 0)
-				? `${leavingEntrants.join(", ")} and ${lastLeavingEntrant} have left the race. `
-				: `${lastLeavingEntrant} has left the race. `;
+				? `${leavingEntrants.join(", ")} and ${lastLeavingEntrant} have left the race now.\n`
+				: `${lastLeavingEntrant} has left the race now.\n`;
 		}
 
 		this.checkWhoChoosesNextLevel();

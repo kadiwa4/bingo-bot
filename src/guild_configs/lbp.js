@@ -9,6 +9,7 @@ import Discord from "discord.js";
 import { decode } from "html-entities";
 
 const emotes = {
+	krossoWave: "<:krossoWave:714555034771390574>",
 	ppjE: "<:ppjE:230442929859198977>",
 	ppjSmug: "<:ppjSmug:230442929838227457>",
 	ppjWink: "<:ppjWink:367254404811980801>",
@@ -970,6 +971,8 @@ const lbp = {
 			countdownStart: emotes.ppjWink,
 			countdown: emotes.ppjE,
 			raceStart: emotes.ppjSmug,
+
+			waveGoodbye: emotes.krossoWave,
 
 			firstPlace: "🥇",
 			secondPlace: "🥈",

@@ -44,6 +44,8 @@ export const defaultConfig = {
 		countdown: "",
 		raceStart: "",
 
+		waveGoodbye: "👋",
+
 		firstPlace: "🥇",
 		secondPlace: "🥈",
 		thirdPlace: "🥉",
@@ -264,11 +266,14 @@ export const commands = {
 				return;
 			}
 
-			if (member.user.isEntrant && member.team.race !== race) {
-				// user is already racing somewhere else
-				race = member.team.race;
-				message.inlineReply(`You are already racing in ${(race.guild === guild) ? race.channel : race.guild.srName}.`);
-				return;
+			if (member.user.isEntrant) {
+				if (!member.team) {
+					message.inlineReply("You are already racing in another Discord server.");
+					return;
+				} else if (member.team.race !== race) {
+					message.inlineReply(`You are already racing in ${member.team.race.channel}.`);
+					return;
+				}
 			}
 
 			switch (race.state) {
@@ -345,12 +350,16 @@ export const commands = {
 			if (
 				race.state === RaceState.ACTIVE
 				&& member.team.state !== TeamState.NOT_DONE
-				&& race.category.isIL
 				&& !race.leaveWhenDone.has(member)
 			) {
-				// if this person has already finished the IL, mark them to leave once the race is over
-				race.leaveWhenDone.add(member);
-				member.leaveWhenDoneMessage = message.inlineReply(`You'll leave the race automatically once the current IL is done (use \`${guild.commandPrefix}race\` to rejoin if this was an accident).`);
+				if (race.category.isIL) {
+					// if this person has already finished the IL, mark them to leave once the race is over
+					race.leaveWhenDone.add(member);
+					member.leaveWhenDoneMessage = message.inlineReply(`You'll leave the race automatically once the current IL is done (use \`${guild.commandPrefix}race\` to rejoin if this was an accident).`);
+				} else {
+					// for non-IL, this has no effect. be kind and wave them goodbye
+					this.react(race.game.config.emotes.waveGoodbye);
+				}
 				return;
 			}
 
