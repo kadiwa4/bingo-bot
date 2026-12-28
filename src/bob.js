@@ -92,7 +92,7 @@ client.on("guildMemberRemove", function onMemberRemove(member) {
 	if (member.team) {
 		/** @type {{ race: Race; }} */
 		const { race } = member.team;
-		race.channel.send(race.removeEntrant(member));
+		race.channel.send(race.removeEntrant(member, true));
 	}
 });
 

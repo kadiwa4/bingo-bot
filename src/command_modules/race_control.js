@@ -365,9 +365,63 @@ export const commands = {
 
 			if (race.state === RaceState.JOINING || race.state === RaceState.COUNTDOWN) {
 				// leave the race completely if it hasn't started yet
-				message.inlineReply(race.removeEntrant(member));
+				message.inlineReply(race.removeEntrant(member, false));
 			}
 		},
+	},
+	raceKick: {
+		names: [ "kick" ],
+		description: "Removes someone from the race",
+		usage: "<@user or ID>",
+		category: HelpCategory.MOD,
+		modOnly: true,
+		raceChannelOnly: true,
+		/** @param {Discord.GuildMember} member */
+		onUse: async function raceKick(onError, message, member, args) {
+			/** @type {Discord.TextChannel} */
+			const { guild, race } = message.channel;
+			const DQ_MESSAGE = "Unfortunately, there is no disqualification mechanism yet, if that's what you meant to do."
+
+			if (race.state === RaceState.NO_RACE) {
+				return;
+			} else if (race.state === RaceState.DONE || (race.state === RaceState.ACTIVE && !race.category.isIL)) {
+				message.inlineReply(DQ_MESSAGE);
+				return;
+			}
+
+			if (!args) {
+				this.showUsage(...arguments);
+				return;
+			}
+
+			const mentionedMember = await guild.getMemberByID(args);
+			if (!mentionedMember) {
+				message.inlineReply(`User “${clean(args, message)}” not found.`);
+				return;
+			}
+
+			if (!race.hasEntrant(mentionedMember)) {
+				message.inlineReply("That person isn't in the race.");
+				return;
+			}
+
+			if (race.state === RaceState.ACTIVE) {
+				if (mentionedMember.team.state === TeamState.NOT_DONE) {
+					message.inlineReply(DQ_MESSAGE);
+					return;
+				}
+
+				// this is an IL, we checked that above.
+				// if this person has already finished the IL, mark them to leave once the race is over
+				if (!race.leaveWhenDone.has(mentionedMember)) {
+					race.leaveWhenDone.add(mentionedMember);
+					mentionedMember.leaveWhenDoneMessage = message.inlineReply(`Set ${mentionedMember.cleanName} to be removed from the race automatically once the current IL is done. They can use \`${guild.commandPrefix}race\` to rejoin if not prevented using Discord mechanisms.`);
+				}
+				return;
+			}
+
+			message.inlineReply(race.removeEntrant(member, true));
+		}
 	},
 	raceGame: {
 		aliases: [ "game" ],

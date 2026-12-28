@@ -482,9 +482,10 @@ export default class Race {
 	/**
 	 * Removes a race entrant and returns the message to be sent
 	 * @param {Discord.GuildMember} entrant The race entrant to be removed
+	 * @param {boolean} kick Whether the entrant is being removed by force
 	 * @returns {string}
 	 */
-	removeEntrant(entrant) {
+	removeEntrant(entrant, kick) {
 		entrant.team.remove(entrant);
 		this.resetEntrant(entrant);
 		this.checkCategoryCoop();
@@ -512,7 +513,7 @@ export default class Race {
 			note = " Closing race.";
 		}
 
-		return `${entrant.cleanName} left the race.${note}`;
+		return kick ? `${entrant.cleanName} was removed from the race.${note}` : `${entrant.cleanName} left the race.${note}`;
 	}
 
 	/**
