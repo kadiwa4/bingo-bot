@@ -66,7 +66,7 @@ If you want properties on discord.js types to work, go to `node_modules/discord.
 * `unforfeit`/`uf` – Rejoins the race after you forfeited.
 
 **Co-op-race commands**
-* `team <entrant 1> [/ <entrant 2>…]` – Moves the slash-separated entrants into your team.
+* `team <@entrant 1> [/ <@entrant 2>…]` – Moves the slash-separated entrants into your team.
 * `teamname [<team name>]` – Changes/resets your team's name.
 * `unteam` – Leaves your current team.
 * `unteamall` – Disbands all current teams.
@@ -85,9 +85,11 @@ If you want properties on discord.js types to work, go to `node_modules/discord.
 
 **Other commands**
 * `help [<command name>]` – Shows a list of commands or details on one command.
+* `version` – Shows the bot's version.
 
 **Moderator-only commands**
 * `as <@user or ID> <command>` – Calls a command as the specified user.
+* `kick <@user or ID>` – Removes someone from the race
 * `clearrace` – Ends the race immediately.
 * `fixelo` – Recalculates the Elo leaderboards.
 * `removerace <race ID>` – Deletes the given race.

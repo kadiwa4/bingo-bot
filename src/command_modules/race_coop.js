@@ -15,7 +15,7 @@ export const commands = {
 	raceTeam: {
 		names: [ "team" ],
 		description: "Moves the slash-separated entrants into your team",
-		usage: "<entrant 1> [/ <entrant 2>…]",
+		usage: "<@entrant 1> [/ <@entrant 2>…]",
 		category: HelpCategory.COOP_RACE,
 		raceChannelOnly: true,
 		/** @param {Discord.GuildMember} member */

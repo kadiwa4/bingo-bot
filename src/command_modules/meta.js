@@ -2,6 +2,8 @@ import Command from "../Command.js";
 import { HelpCategory } from "../enums.js";
 import { WHITESPACE_PLUS } from "../misc.js";
 
+import { execFile } from "node:child_process";
+
 import Discord from "discord.js";
 
 export const id = "meta";
@@ -71,5 +73,26 @@ export const commands = {
 				message.inlineReply("Command not found.");
 			}
 		},
+	},
+	metaVersion: {
+		// use aliases instead of names because the command is not really relevant enough
+		// to be shown in the help
+		aliases: [ "version" ],
+		description: "Shows the bot's version",
+		onUse: function metaVersion(onError, message) {
+			execFile(
+				"git",
+				[ "describe", "--tags", "--first-parent", "--abbrev=9", "--long", "--dirty" ],
+				{ windowsHide: true },
+				(error, stdout, stderr) => {
+					if (error) {
+						message.inlineReply("Version couldn't be determined.");
+						return;
+					}
+
+					message.inlineReply(`bingo-bot version \`${stdout}\``);
+				}
+			);
+		}
 	},
 };
